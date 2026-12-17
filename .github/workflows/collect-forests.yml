@@ -28,7 +28,7 @@ jobs:
           test -n "$SOURCE_URL" || { echo 'Official CSV download URL not configured'; exit 1; }
           node -e 'const u=new URL(process.env.SOURCE_URL);if(u.protocol!=="https:"||!(u.hostname==="data.go.kr"||u.hostname.endsWith(".data.go.kr")))process.exit(1)'
           mkdir -p input
-          curl --fail --silent --show-error --max-time 120 --retry 2 --proto '=https' "$SOURCE_URL" -o input/official.csv
+          curl -4 --fail --silent --show-error --connect-timeout 20 --max-time 90 --retry 1 --write-out 'HTTP %{http_code} connect %{time_connect}s\n' --proto '=https' "$SOURCE_URL" -o input/official.csv
       - run: node collectors/standard-csv.mjs input/official.csv
       - name: Verify nationwide coverage
         run: |
