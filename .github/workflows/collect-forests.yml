@@ -21,14 +21,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Download official CSV
-        env:
-          SOURCE_URL: ${{ vars.FOREST_CSV_URL || 'https://www.data.go.kr/download/15013111/standard.do?dataType=csv' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download standard dataset using public CLI
         run: |
-          test -n "$SOURCE_URL" || { echo 'Official CSV download URL not configured'; exit 1; }
-          node -e 'const u=new URL(process.env.SOURCE_URL);if(u.protocol!=="https:"||!(u.hostname==="data.go.kr"||u.hostname.endsWith(".data.go.kr")))process.exit(1)'
-          mkdir -p input
-          curl -4 --fail --silent --show-error --connect-timeout 20 --max-time 90 --retry 1 --write-out 'HTTP %{http_code} connect %{time_connect}s\n' --proto '=https' "$SOURCE_URL" -o input/official.csv
+          python -m pip install datagokr-mcp
+          mkdir -p input/download
+          datagokr download 15013111 --out ./input/download
+          python -c 'from pathlib import Path; import shutil; p=list(Path("input/download").rglob("*.csv")); assert len(p)==1, p; shutil.copyfile(p[0],"input/official.csv")'
       - run: node collectors/standard-csv.mjs input/official.csv
       - name: Verify nationwide coverage
         run: |
