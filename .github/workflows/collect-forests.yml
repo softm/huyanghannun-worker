@@ -1,0 +1,35 @@
+name: Collect official forest CSV
+on:
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: forest-csv-collection
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/initial-foundation
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download official CSV
+        env:
+          SOURCE_URL: ${{ vars.FOREST_CSV_URL }}
+        run: |
+          test -n "$SOURCE_URL" || { echo 'Official CSV download URL not configured'; exit 1; }
+          node -e 'const u=new URL(process.env.SOURCE_URL);if(u.protocol!=="https:"||!(u.hostname==="data.go.kr"||u.hostname.endsWith(".data.go.kr")))process.exit(1)'
+          mkdir -p input
+          curl --fail --silent --show-error --max-time 120 --retry 2 --proto '=https' "$SOURCE_URL" -o input/official.csv
+      - run: node collectors/standard-csv.mjs input/official.csv
+      - run: node scripts/build-data.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forest-dataset
+          path: data/
+          retention-days: 30
