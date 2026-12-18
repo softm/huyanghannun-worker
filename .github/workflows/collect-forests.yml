@@ -24,19 +24,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Download standard dataset using public CLI
-        run: |
-          python -m pip install datagokr-mcp==0.1.5
-          datagokr show 15013111 --json
-          mkdir -p input/download
-          datagokr download 15013111 --out ./input/download
-          python -c 'from pathlib import Path; import shutil; p=list(Path("input/download").rglob("*.csv")); assert len(p)==1, p; shutil.copyfile(p[0],"input/official.csv")'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: official-forest-csv
-          path: input/official.csv
-          retention-days: 30
-          if-no-files-found: error
+      - name: Collect official standard JSON directly
+        run: python collectors/standard-direct.py input/official.csv
       - run: node collectors/standard-csv.mjs input/official.csv
       - name: Verify nationwide coverage
         run: |
