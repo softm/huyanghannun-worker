@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {normalize} from '../collectors/standard-csv.mjs';
+test('preserves official details and original region',()=>{const [r]=normalize('휴양림명,시도명,위도,경도,소재지도로명주소,주요시설명,입장료,숙박가능여부,수용인원수,관리기관명,휴양림면적\n숲,강원도,37,127,주소,숲속의집,무료,Y,100,군청,500');assert.equal(r.region,'강원특별자치도');assert.equal(r.sourceRegion,'강원도');assert.equal(r.facilities,'숲속의집');assert.equal(r.admissionFee,'무료');assert.equal(r.stayAvailable,'Y');assert.equal(r.capacity,'100');assert.equal(r.operator,'군청');assert.equal(r.area,'500');});
