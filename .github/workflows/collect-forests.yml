@@ -7,7 +7,7 @@ on:
     branches: [feature/initial-foundation]
     paths: ['.github/workflows/collect-forests.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: forest-csv-collection
   cancel-in-progress: false
@@ -29,12 +29,13 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p input
-          curl -4 --fail --show-error --silent --connect-timeout 20 --max-time 90 'https://www.data.go.kr/download/15013111/standard.do?dataType=csv' -o input/official.csv
+          curl -4 --fail --show-error --silent --write-out 'HTTP %{http_code} bytes %{size_download}\n' --connect-timeout 20 --max-time 90 'https://www.data.go.kr/download/15013111/standard.do?dataType=csv' -o input/official.csv
           node collectors/standard-csv.mjs input/official.csv
       - name: Download standard dataset using public CLI
         if: steps.ipv4.outcome != 'success'
         run: |
-          python -m pip install datagokr-mcp
+          python -m pip install datagokr-mcp==0.1.5
+          datagokr show 15013111 --json
           mkdir -p input/download
           datagokr download 15013111 --out ./input/download
           python -c 'from pathlib import Path; import shutil; p=list(Path("input/download").rglob("*.csv")); assert len(p)==1, p; shutil.copyfile(p[0],"input/official.csv")'
@@ -43,6 +44,15 @@ jobs:
         run: |
           node --input-type=module -e 'import fs from "node:fs";const rows=JSON.parse(fs.readFileSync("input/forests.json"));const regions={};for(const r of rows)regions[r.region]=(regions[r.region]||0)+1;console.log(JSON.stringify({count:rows.length,regions},null,2));if(rows.length<150||Object.keys(regions).length<10)throw Error("Incomplete nationwide coverage");'
       - run: node scripts/build-data.mjs
+      - name: Commit validated changes
+        if: github.ref == 'refs/heads/feature/initial-foundation'
+        run: |
+          git add data/manifest.json data/versions/
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update validated official forest dataset'
+          git push origin HEAD:feature/initial-foundation
       - uses: actions/upload-artifact@v4
         with:
           name: forest-dataset
