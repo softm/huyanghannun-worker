@@ -41,6 +41,20 @@ jobs:
       - name: Verify nationwide coverage
         run: |
           node --input-type=module -e 'import fs from "node:fs";const rows=JSON.parse(fs.readFileSync("input/forests.json"));const regions={},types={};for(const r of rows){regions[r.region]=(regions[r.region]||0)+1;const t=r.managementType||'미분류';types[t]=(types[t]||0)+1;}console.log(JSON.stringify({count:rows.length,regions,types},null,2));if(rows.length<150||Object.keys(regions).length<10)throw Error("Incomplete nationwide coverage");'
+      - name: Compare national roster
+        continue-on-error: true
+        run: |
+          mkdir -p input/national
+          datagokr download 15064415 --out ./input/national
+          python -c 'from pathlib import Path; import shutil; p=list(Path("input/national").rglob("*.csv")); assert len(p)==1,p; shutil.copyfile(p[0],"input/national.csv")'
+          node scripts/compare-national.mjs input/national.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: national-comparison
+          path: |
+            input/national.csv
+            input/national-comparison.json
       - run: node scripts/build-data.mjs
       - name: Verify gzip and repeat build
         run: |
