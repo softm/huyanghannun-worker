@@ -24,25 +24,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Try official IPv4 download
-        id: ipv4
-        continue-on-error: true
-        run: |
-          mkdir -p input
-          curl -4 --fail --show-error --silent --write-out 'HTTP %{http_code} bytes %{size_download}\n' --connect-timeout 20 --max-time 90 'https://www.data.go.kr/download/15013111/standard.do?dataType=csv' -o input/official.csv
-          node collectors/standard-csv.mjs input/official.csv
       - name: Download standard dataset using public CLI
-        if: steps.ipv4.outcome != 'success'
         run: |
           python -m pip install datagokr-mcp==0.1.5
           datagokr show 15013111 --json
           mkdir -p input/download
           datagokr download 15013111 --out ./input/download
           python -c 'from pathlib import Path; import shutil; p=list(Path("input/download").rglob("*.csv")); assert len(p)==1, p; shutil.copyfile(p[0],"input/official.csv")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-forest-csv
+          path: input/official.csv
+          retention-days: 30
+          if-no-files-found: error
       - run: node collectors/standard-csv.mjs input/official.csv
       - name: Verify nationwide coverage
         run: |
-          node --input-type=module -e 'import fs from "node:fs";const rows=JSON.parse(fs.readFileSync("input/forests.json"));const regions={};for(const r of rows)regions[r.region]=(regions[r.region]||0)+1;console.log(JSON.stringify({count:rows.length,regions},null,2));if(rows.length<150||Object.keys(regions).length<10)throw Error("Incomplete nationwide coverage");'
+          node --input-type=module -e 'import fs from "node:fs";const rows=JSON.parse(fs.readFileSync("input/forests.json"));const regions={},types={};for(const r of rows){regions[r.region]=(regions[r.region]||0)+1;const t=r.managementType||'미분류';types[t]=(types[t]||0)+1;}console.log(JSON.stringify({count:rows.length,regions,types},null,2));if(rows.length<150||Object.keys(regions).length<10)throw Error("Incomplete nationwide coverage");'
       - run: node scripts/build-data.mjs
       - name: Commit validated changes
         if: github.ref == 'refs/heads/feature/initial-foundation'
