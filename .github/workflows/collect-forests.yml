@@ -44,6 +44,17 @@ jobs:
           path: |
             input/national.csv
             input/national-comparison.json
+      - name: Collect official coordinate reference
+        continue-on-error: true
+        run: |
+          mkdir -p input/coordinates
+          datagokr download 15041973 --out ./input/coordinates
+          find input/coordinates -type f
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coordinate-reference
+          path: input/coordinates/
       - run: node scripts/build-data.mjs
       - name: Verify gzip and repeat build
         run: |
@@ -55,7 +66,7 @@ jobs:
         if: github.ref == 'refs/heads/feature/initial-foundation'
         run: |
           git add data/manifest.json data/versions/
-          if git diff --cached --quiet; then exit 0; fi
+          if git diff --cached --quiet; then echo 'No dataset changes; no commit'; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Update validated official forest dataset'
