@@ -8,8 +8,9 @@ test "$branch" = feature/initial-foundation || { echo 'Unexpected branch'; exit 
 git pull --ff-only origin "$branch"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-url='https://www.data.go.kr/download/15013111/standard.do?dataType=csv'
-curl -4 --fail --show-error --silent --connect-timeout 20 --max-time 120 --retry 1 "$url" -o "$tmp/official.csv"
+command -v datagokr >/dev/null || { echo 'Install datagokr-mcp==0.1.5 first'; exit 1; }
+datagokr download 15013111 --out "$tmp/download"
+python3 -c 'from pathlib import Path; import shutil,sys; p=list(Path(sys.argv[1]).rglob("*.csv")); assert len(p)==1,p; shutil.copyfile(p[0],sys.argv[2])' "$tmp/download" "$tmp/official.csv"
 node collectors/standard-csv.mjs "$tmp/official.csv"
 node --input-type=module -e 'import fs from "node:fs";const rows=JSON.parse(fs.readFileSync("input/forests.json"));const regions={};for(const r of rows)regions[r.region]=(regions[r.region]||0)+1;console.log(JSON.stringify({count:rows.length,regions}));if(rows.length<150||Object.keys(regions).length<10)throw Error("Incomplete coverage");if(fs.existsSync("data/manifest.json")){const old=JSON.parse(fs.readFileSync("data/manifest.json"));if(rows.length<old.forestCount*0.95)throw Error("Unexpected count decline");}'
 if test -f data/manifest.json; then cp data/manifest.json "$tmp/previous.json"; fi
