@@ -42,6 +42,12 @@ jobs:
         run: |
           node --input-type=module -e 'import fs from "node:fs";const rows=JSON.parse(fs.readFileSync("input/forests.json"));const regions={},types={};for(const r of rows){regions[r.region]=(regions[r.region]||0)+1;const t=r.managementType||'미분류';types[t]=(types[t]||0)+1;}console.log(JSON.stringify({count:rows.length,regions,types},null,2));if(rows.length<150||Object.keys(regions).length<10)throw Error("Incomplete nationwide coverage");'
       - run: node scripts/build-data.mjs
+      - name: Verify gzip and repeat build
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";import {gunzipSync} from "node:zlib";import {createHash} from "node:crypto";const m=JSON.parse(fs.readFileSync("data/manifest.json"));const b=fs.readFileSync("data/"+m.files.forests.path);if(createHash("sha256").update(b).digest("hex")!==m.dataVersion||JSON.parse(gunzipSync(b)).length!==m.forestCount)throw Error("Integrity failure");console.log(m);'
+          cp data/manifest.json /tmp/forest-manifest.json
+          node scripts/build-data.mjs
+          cmp data/manifest.json /tmp/forest-manifest.json
       - name: Commit validated changes
         if: github.ref == 'refs/heads/feature/initial-foundation'
         run: |
