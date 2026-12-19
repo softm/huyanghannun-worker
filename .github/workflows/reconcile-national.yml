@@ -49,6 +49,7 @@ jobs:
         run: |
           node --input-type=module -e 'import fs from "node:fs";import {gunzipSync} from "node:zlib";import {createHash} from "node:crypto";const m=JSON.parse(fs.readFileSync("data/manifest.json"));const b=fs.readFileSync("data/"+m.files.forests.path);if(createHash("sha256").update(b).digest("hex")!==m.dataVersion)throw Error("Digest mismatch");fs.writeFileSync("input/forests.json",gunzipSync(b));'
           node scripts/compare-national.mjs input/national.csv
+      # Compare the latest committed dataset first; only still-missing codes are queried.
       - name: Collect official directions coordinates
         run: python collectors/national-directions.py input/national-comparison.json input/national-coordinates.json
       - name: Test and integrate verified missing forests

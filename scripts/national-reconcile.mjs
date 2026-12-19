@@ -58,7 +58,8 @@ export function compare(roster,forests) {
       taken.add(strong[0].forest.forestId);
       report.matched.push({national:n,forestId:strong[0].forest.forestId,evidence:strong[0]});
     }else if(strong.length||potential.some(e=>e.samePhone||e.sameAddress||e.sameCode||e.sameName&&e.forest.managementType==='국유림')){
-      report.ambiguous.push({national:n,candidates:potential});
+      const sameInstitutionDuplicates=strong.length>1&&strong.every(e=>e.sameCode&&e.sameAddress&&e.samePhone&&Math.abs(e.forest.latitude-strong[0].forest.latitude)<0.00001&&Math.abs(e.forest.longitude-strong[0].forest.longitude)<0.00001);
+      report.ambiguous.push({national:n,candidates:potential,reason:sameInstitutionDuplicates?'existing-same-institution-duplicates':'identity-ambiguous'});
     }else{
       // A same-name civil forest in a different location is not the national facility.
       report.missing.push(n);
@@ -71,7 +72,8 @@ export function verifiedSupplement(n,c) {
   if(!c||codeKey(c.code)!==code||addressKey(c.address)!==addressKey(n['기관주소'])||
      phoneKey(c.phone)!==phoneKey(n['기관전화번호'])||
      !(nameKey(c.name)===nameKey(n['기관명']) ||
-       (code==='187'&&nameKey(c.name)==='희리산해송'&&nameKey(n['기관명'])==='희리산'))) return null;
+       (code==='187'&&nameKey(c.name)==='희리산해송'&&nameKey(n['기관명'])==='희리산') ||
+       (code==='105'&&nameKey(c.name)==='신불산폭포'&&nameKey(n['기관명'])==='신불산'))) return null;
   const officialUrl='https://www.foresttrip.go.kr/pot/fi/dr/selectDrctnsDtlView.do?hmpgId='+code.padStart(4,'0')+'&menuId=002007';
   if(c.source!==officialUrl && c.source!=='data.go.kr/15041973') return null;
   if(c.crs!=='EPSG:4326' || !Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)) return null;

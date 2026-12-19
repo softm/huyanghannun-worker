@@ -23,3 +23,17 @@ test('different official institution code blocks merge',()=>{
  const f={...base,name:'유명산자연휴양림',address:coord.address,phone:coord.phone,officialUrl:'https://www.foresttrip.go.kr/indvz/main.do?hmpgId=0102'};
  assert.equal(compare([roster],[f]).ambiguous.length,1);assert.throws(()=>mergeSupplements([f],[verifiedSupplement(roster,coord)]),/collision/);
 });
+
+test('only verified code 105 permits the Sinbulsan waterfall name alias',()=>{
+ const n={기관코드:'105',기관명:'신불산 자연휴양림',기관주소:'(44909 )울산 울주군 상북면 청수골길 175',기관전화번호:'052-254-2123'};
+ const c={code:'105',name:'산림청 국립신불산폭포자연휴양림',address:'울산 울주군 상북면 청수골길 175',phone:'052-254-2123',latitude:35.526022,longitude:129.02329948,crs:'EPSG:4326',source:'https://www.foresttrip.go.kr/pot/fi/dr/selectDrctnsDtlView.do?hmpgId=0105&menuId=002007'};
+ assert.equal(verifiedSupplement(n,c).forestId,'national:105');
+ assert.equal(verifiedSupplement(n,{...c,phone:'052-254-2124'}),null);
+ assert.equal(verifiedSupplement({...n,기관코드:'106'}, {...c,code:'106'}),null);
+});
+test('identical existing identity and nearly identical coordinates are covered, never added or removed',()=>{
+ const f={...base,name:'유명산자연휴양림',address:coord.address,phone:coord.phone,officialUrl:'https://www.foresttrip.go.kr/indvz/main.do?hmpgId=0101'};
+ const other={...f,forestId:'standard:other',longitude:f.longitude+0.0000005};
+ assert.equal(compare([roster],[f,other]).ambiguous[0].reason,'existing-same-institution-duplicates');
+ assert.throws(()=>mergeSupplements([f,other],[verifiedSupplement(roster,coord)]),/collision/);
+});

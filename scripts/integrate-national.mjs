@@ -15,7 +15,8 @@ if(previous.some(r=>!prior.some(p=>p.forestId===r.forestId&&JSON.stringify(p)===
 const report=compare(roster,prior);
 const fetched=JSON.parse(await readFile('input/national-coordinates.json'));
 const seed=await readFile('data/national-coordinate-evidence.json','utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT')return [];throw e});
-const candidates=[...fetched.filter(r=>r.status==='ok').map(r=>r.record),...seed];
+const reference=await readFile('data/national-directions-reference.json','utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT')return [];throw e});
+const candidates=[...fetched.filter(r=>r.status==='ok').map(r=>r.record),...reference,...seed];
 const next=[...existing];const accepted=[],unresolved=[];
 for(const n of report.missing){
   const code=String(Number(n['기관코드']));
