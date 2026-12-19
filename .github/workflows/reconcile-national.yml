@@ -1,0 +1,80 @@
+name: Reconcile official national forests
+on:
+  push:
+    branches: [feature/initial-foundation]
+    paths: ['.github/workflows/reconcile-national.yml']
+  workflow_dispatch:
+    inputs:
+      roster_run_id:
+        description: 'Completed collection run with national-comparison artifact (blank = collect roster only)'
+        required: false
+        default: ''
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: forest-csv-collection
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: github.ref == 'refs/heads/feature/initial-foundation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/initial-foundation
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reuse verified national roster artifact
+        if: github.event_name == 'push' || inputs.roster_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: national-comparison
+          path: input
+          run-id: ${{ inputs.roster_run_id || '50398490323' }}
+          github-token: ${{ github.token }}
+      - name: Collect national roster only (manual run without artifact ID)
+        if: github.event_name == 'workflow_dispatch' && inputs.roster_run_id == ''
+        run: |
+          python -m pip install datagokr-mcp==0.1.5
+          mkdir -p input/national
+          datagokr download 15064415 --out ./input/national
+          python -c 'from pathlib import Path; import shutil; p=list(Path("input/national").rglob("*.csv")); assert len(p)==1,p; shutil.copyfile(p[0],"input/national.csv")'
+      - name: Read committed baseline without recollecting nationwide CSV
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";import {gunzipSync} from "node:zlib";import {createHash} from "node:crypto";const m=JSON.parse(fs.readFileSync("data/manifest.json"));const b=fs.readFileSync("data/"+m.files.forests.path);if(createHash("sha256").update(b).digest("hex")!==m.dataVersion)throw Error("Digest mismatch");fs.writeFileSync("input/forests.json",gunzipSync(b));'
+          node scripts/compare-national.mjs input/national.csv
+      - name: Collect official directions coordinates
+        run: python collectors/national-directions.py input/national-comparison.json input/national-coordinates.json
+      - name: Test and integrate verified missing forests
+        run: |
+          node --test
+          python -m unittest discover -s test -p 'test_national*.py'
+          node scripts/integrate-national.mjs
+          node scripts/build-data.mjs
+          node --input-type=module -e 'import fs from "node:fs";import {gunzipSync} from "node:zlib";import {createHash} from "node:crypto";const m=JSON.parse(fs.readFileSync("data/manifest.json"));const b=fs.readFileSync("data/"+m.files.forests.path);const rows=JSON.parse(gunzipSync(b));if(createHash("sha256").update(b).digest("hex")!==m.dataVersion||rows.length!==m.forestCount||rows.filter(r=>r.forestId.startsWith("standard:")).length<182)throw Error("Integrity failure");console.log(m);'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: national-reconciliation
+          path: |
+            input/national.csv
+            input/national-comparison.json
+            input/national-coordinates.json
+            input/national-integration.json
+            data/manifest.json
+            data/national-supplements.json
+      - name: Commit validated additions only
+        run: |
+          git add data/manifest.json data/versions/
+          if test -f data/national-supplements.json; then git add data/national-supplements.json; fi
+          if git diff --cached --quiet; then echo 'No verified additions'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Integrate verified official national forest coordinates'
+          git push origin HEAD:feature/initial-foundation
