@@ -1,0 +1,86 @@
+name: Collect official forest CSV
+on:
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [feature/initial-foundation]
+    paths: ['.github/workflows/collect-forests.yml']
+permissions:
+  contents: write
+concurrency:
+  group: forest-csv-collection
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Collect official standard JSON directly
+        run: python collectors/standard-direct.py input/official.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-forest-csv
+          path: input/official.csv
+          if-no-files-found: error
+          retention-days: 30
+      - run: node collectors/standard-csv.mjs input/official.csv
+      - name: Verify nationwide coverage
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const rows=JSON.parse(fs.readFileSync("input/forests.json"));const regions={},types={};for(const r of rows){regions[r.region]=(regions[r.region]||0)+1;const t=r.managementType||'미분류';types[t]=(types[t]||0)+1;}console.log(JSON.stringify({count:rows.length,regions,types},null,2));if(rows.length<150||Object.keys(regions).length<10)throw Error("Incomplete nationwide coverage");'
+      - name: Install supplemental collection CLI
+        run: python -m pip install datagokr-mcp==0.1.5
+      - name: Compare national roster
+        continue-on-error: true
+        run: |
+          mkdir -p input/national
+          datagokr download 15064415 --out ./input/national
+          python -c 'from pathlib import Path; import shutil; p=list(Path("input/national").rglob("*.csv")); assert len(p)==1,p; shutil.copyfile(p[0],"input/national.csv")'
+          node scripts/compare-national.mjs input/national.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: national-comparison
+          path: |
+            input/national.csv
+            input/national-comparison.json
+      - name: Collect official coordinate reference
+        continue-on-error: true
+        run: |
+          mkdir -p input/coordinates
+          datagokr download 15041973 --out ./input/coordinates
+          find input/coordinates -type f
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coordinate-reference
+          path: input/coordinates/
+      - run: node scripts/build-data.mjs
+      - name: Verify gzip and repeat build
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";import {gunzipSync} from "node:zlib";import {createHash} from "node:crypto";const m=JSON.parse(fs.readFileSync("data/manifest.json"));const b=fs.readFileSync("data/"+m.files.forests.path);if(createHash("sha256").update(b).digest("hex")!==m.dataVersion||JSON.parse(gunzipSync(b)).length!==m.forestCount)throw Error("Integrity failure");console.log(m);'
+          cp data/manifest.json /tmp/forest-manifest.json
+          node scripts/build-data.mjs
+          cmp data/manifest.json /tmp/forest-manifest.json
+      - name: Commit validated changes
+        if: github.ref == 'refs/heads/feature/initial-foundation'
+        run: |
+          git add data/manifest.json data/versions/
+          if git diff --cached --quiet; then echo 'No dataset changes; no commit'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update validated official forest dataset'
+          git push origin HEAD:feature/initial-foundation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forest-dataset
+          path: data/
+          retention-days: 30

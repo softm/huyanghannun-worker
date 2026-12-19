@@ -1,0 +1,14 @@
+[
+  {
+    "code": "101",
+    "name": "산림청 국립유명산자연휴양림",
+    "address": "경기 가평군 설악면 유명산길 79-53 ",
+    "phone": "031-589-5487",
+    "latitude": 37.593195,
+    "longitude": 127.49145051,
+    "crs": "EPSG:4326",
+    "source": "https://www.foresttrip.go.kr/pot/fi/dr/selectDrctnsDtlView.do?hmpgId=0101&menuId=002007",
+    "evidenceExcerptSha256": "f32d650cf8661db234d94ff8ce865faa6fd06fddefe8736b2ee06d68f8e54862",
+    "evidenceExcerpt": "<title>산림청 국립유명산자연휴양림 - 오시는길 | </title>\nclass=\"map_adress\">\n                <div>\n                    <h4>주소</h4>\n                    경기 가평군 설악면 유명산길 79-53 / 대표전화 031-589-5487\n                </div>\nmapCenter = new kakao.maps.LatLng('37.593195', '127.49145051')\nposition: mapCenter\n"
+  }
+]

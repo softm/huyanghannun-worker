@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "dataVersion": "9994bc109bf5c8feefd34d4fdc17be4544d1a65b1f0fee9b7da9e81a531dd00c",
+  "forestCount": 217,
+  "generatedAt": "2026-12-19T08:15:08.551Z",
+  "files": {
+    "forests": {
+      "path": "versions/9994bc109bf5c8feefd34d4fdc17be4544d1a65b1f0fee9b7da9e81a531dd00c/forests.json.gz",
+      "sha256": "9994bc109bf5c8feefd34d4fdc17be4544d1a65b1f0fee9b7da9e81a531dd00c",
+      "compressedBytes": 27415,
+      "uncompressedBytes": 149613
+    }
+  }
+}
