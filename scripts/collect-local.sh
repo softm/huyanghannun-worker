@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 test -z "$(git status --porcelain)" || { echo 'Use a clean dedicated checkout'; exit 1; }
 branch="$(git branch --show-current)"
-test "$branch" = feature/initial-foundation || { echo 'Unexpected branch'; exit 1; }
+test "$branch" = main || { echo 'Unexpected branch'; exit 1; }
 git pull --ff-only origin "$branch"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

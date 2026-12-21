@@ -1,8 +1,5 @@
 name: Reconcile official national forests
 on:
-  push:
-    branches: [feature/initial-foundation]
-    paths: ['.github/workflows/reconcile-national.yml']
   workflow_dispatch:
     inputs:
       roster_run_id:
@@ -17,13 +14,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   reconcile:
-    if: github.ref == 'refs/heads/feature/initial-foundation'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: feature/initial-foundation
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -31,12 +28,12 @@ jobs:
         with:
           python-version: '3.12'
       - name: Reuse verified national roster artifact
-        if: github.event_name == 'push' || inputs.roster_run_id != ''
+        if: inputs.roster_run_id != ''
         uses: actions/download-artifact@v4
         with:
           name: national-comparison
           path: input
-          run-id: ${{ inputs.roster_run_id || '50398490323' }}
+          run-id: ${{ inputs.roster_run_id }}
           github-token: ${{ github.token }}
       - name: Collect national roster only (manual run without artifact ID)
         if: github.event_name == 'workflow_dispatch' && inputs.roster_run_id == ''
@@ -78,4 +75,4 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Integrate verified official national forest coordinates'
-          git push origin HEAD:feature/initial-foundation
+          git push origin HEAD:main
