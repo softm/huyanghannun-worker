@@ -1,0 +1,5 @@
+{
+ "name":"huyanghannun-api", "main":"src/index.mjs","compatibility_date":"2026-12-17",
+ "d1_databases":[{"binding":"DB","database_name":"huyanghannun-local","database_id":"00000000-0000-0000-0000-000000000000"}],
+ "r2_buckets":[{"binding":"DATA_BUCKET","bucket_name":"huyanghannun-local"}]
+}

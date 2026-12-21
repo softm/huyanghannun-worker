@@ -1,0 +1,71 @@
+name: Collect official forest CSV
+on:
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/collect-forests.yml', 'collectors/**', 'scripts/build-data.mjs', 'scripts/national-reconcile.mjs']
+permissions:
+  contents: write
+concurrency:
+  group: forest-csv-collection
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Collect official standard JSON or official CLI CSV
+        run: |
+          mkdir -p input
+          if ! python collectors/standard-direct.py input/official.csv; then
+            echo 'Direct request failed; using official CLI fallback'
+            python -m pip install datagokr-mcp==0.1.5
+            datagokr download 15013111 --out ./input/standard
+            python -c 'from pathlib import Path; import shutil; p=list(Path("input/standard").rglob("*.csv")); assert len(p)==1,p; shutil.copyfile(p[0],"input/official.csv")'
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-forest-csv
+          path: input/official.csv
+          if-no-files-found: error
+          retention-days: 30
+      - run: node collectors/standard-csv.mjs input/official.csv
+      - name: Verify nationwide coverage
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const rows=JSON.parse(fs.readFileSync("input/forests.json"));const regions={},types={};for(const r of rows){regions[r.region]=(regions[r.region]||0)+1;const t=r.managementType||"미분류";types[t]=(types[t]||0)+1;}console.log(JSON.stringify({count:rows.length,regions,types},null,2));if(rows.length<150||Object.keys(regions).length<10)throw Error("Incomplete nationwide coverage");'
+      - name: Guard prior standard coverage and retain verified national supplements
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";import {gunzipSync} from "node:zlib";const rows=JSON.parse(fs.readFileSync("input/forests.json"));const m=JSON.parse(fs.readFileSync("data/manifest.json"));const previous=JSON.parse(gunzipSync(fs.readFileSync("data/"+m.files.forests.path)));if(rows.length<previous.filter(r=>r.forestId.startsWith("standard:")).length*0.95)throw Error("Unexpected count decline");'
+      - run: node scripts/build-data.mjs
+      - name: Verify gzip and repeat build
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";import {gunzipSync} from "node:zlib";import {createHash} from "node:crypto";const m=JSON.parse(fs.readFileSync("data/manifest.json"));const b=fs.readFileSync("data/"+m.files.forests.path);if(createHash("sha256").update(b).digest("hex")!==m.dataVersion||JSON.parse(gunzipSync(b)).length!==m.forestCount)throw Error("Integrity failure");console.log(m);'
+          cp data/manifest.json /tmp/forest-manifest.json
+          node scripts/build-data.mjs
+          cmp data/manifest.json /tmp/forest-manifest.json
+      - name: Commit validated changes
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git add data/manifest.json data/versions/
+          if git diff --cached --quiet; then echo 'No dataset changes; no commit'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update validated official forest dataset'
+          git push origin HEAD:main
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forest-dataset
+          path: data/
+          retention-days: 30

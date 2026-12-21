@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {readFileSync} from 'node:fs';
+for(const path of ['scripts/collect-local.sh','scripts/install-launchd.sh'])test(path+' bash syntax',()=>{const r=spawnSync('bash',['-n',path],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);});
+test('local collector validates before committing',()=>{const s=readFileSync('scripts/collect-local.sh','utf8');assert.ok(s.indexOf('node collectors/standard-csv.mjs')<s.indexOf('node scripts/build-data.mjs'));assert.ok(s.indexOf('node scripts/build-data.mjs')<s.indexOf('git commit'));assert.match(s,/git diff --cached --quiet/);});
+test('launchd weekly calendar and syntax validation',()=>{const s=readFileSync('scripts/install-launchd.sh','utf8');assert.match(s,/'Weekday':1,'Hour':9,'Minute':0/);assert.match(s,/plutil -lint/);assert.match(s,/launchctl bootstrap/);});
