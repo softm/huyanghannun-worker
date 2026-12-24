@@ -23,3 +23,12 @@ class Rooms(unittest.TestCase):
                 self.assertRegex(gid,r'^G[A-Z0-9]+$')
                 self.assertTrue(r['name'])
                 if r.get('detail',{}).get('fees'):self.assertEqual(len(r['detail']['fees']),4)
+
+    def test_search_index(self):
+        from search_index import build
+        data=build(OUT)
+        for code,rows in data['sites'].items():
+            self.assertEqual(len(rows),len({r[0] for r in rows}))
+            for row in rows:
+                self.assertLessEqual(row[3],row[4])
+                self.assertEqual(4,len(row[5]))
