@@ -1,0 +1,41 @@
+name: Refresh Foresttrip photos
+on:
+  schedule:
+    - cron: '40 2 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths: ['photos/**', 'data/forest-photos.json', '.github/workflows/forest-photos.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s photos
+  refresh:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    concurrency:
+      group: forest-csv-collection
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 photos/collect.py
+      - run: python3 -m unittest discover -s photos
+      - name: Publish photo index only
+        run: |
+          git add data/forest-photos.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'data: refresh verified Foresttrip photo links'
+          git push origin HEAD:main
