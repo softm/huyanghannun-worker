@@ -32,3 +32,4 @@ class Rooms(unittest.TestCase):
             for row in rows:
                 self.assertLessEqual(row[3],row[4])
                 self.assertEqual(4,len(row[5]))
+                if row[7]:self.assertRegex(row[7],r"^(goods|null)/[\w/-]+\.(?i:jpe?g|png|webp)$")
