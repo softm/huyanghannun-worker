@@ -110,14 +110,13 @@ def collect(code, cache=None):
             break
     return main.title,list(photos.values())
 
-def run(cache=None):
+def forest_targets():
     meta=json.loads((DATA/'manifest.json').read_text())
     raw=(DATA/meta['files']['forests']['path']).read_bytes()
     if hashlib.sha256(raw).hexdigest()!=meta['dataVersion']:
         raise ValueError('dataset hash')
     rows=json.loads(gzip.decompress(raw))
     mapping=json.loads((ROOT/'photos/crosswalk.json').read_text())
-    old=json.loads(OUT.read_text())['items'] if OUT.exists() else {}
     targets={}
     for r in rows:
         key=r['forestId']
@@ -129,6 +128,11 @@ def run(cache=None):
             code=match[1]
         if code and re.fullmatch(r'ID\d{8}|\d{4}',code):
             targets.setdefault(code,[]).append(r)
+    return meta,targets
+
+def run(cache=None):
+    meta,targets=forest_targets()
+    old=json.loads(OUT.read_text())['items'] if OUT.exists() else {}
     items={}
     now=datetime.now(timezone.utc).isoformat(timespec='seconds')
     checked=0
